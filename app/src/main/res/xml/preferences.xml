@@ -37,4 +37,16 @@
             android:summary="@string/settings_cut_summary"
             android:title="@string/settings_cut" />
     </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_background">
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="run_in_background"
+            android:summary="@string/settings_run_in_background_summary"
+            android:title="@string/settings_run_in_background" />
+        <Preference
+            android:key="battery"
+            android:persistent="false"
+            android:title="@string/settings_battery" />
+    </PreferenceCategory>
 </PreferenceScreen>

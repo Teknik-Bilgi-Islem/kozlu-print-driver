@@ -32,6 +32,14 @@
     <string name="settings_darkness">Koyuluk</string>
     <string name="settings_cut">Kağıdı kes</string>
     <string name="settings_cut_summary">Her kopyadan sonra kağıdı keser</string>
+    <string name="settings_background">Arka plan</string>
+    <string name="settings_run_in_background">Arka planda çalış</string>
+    <string name="settings_run_in_background_summary">Uygulama kapatılsa da yazıcı hazır kalır, bildirim çubuğunda simge görünür</string>
+    <string name="settings_battery">Pil kısıtlamasını kaldır</string>
+    <string name="settings_battery_on">Kısıtlama var. Kaldırmak için dokunun</string>
+    <string name="settings_battery_off">Kısıtlama yok</string>
+    <string name="keep_alive_channel">Arka planda çalışma</string>
+    <string name="keep_alive_text">Yazıcı hazır bekliyor</string>
     <string name="invalid_host">Geçersiz adres, değişiklik kaydedilmedi</string>
     <string name="invalid_port">Port 1-65535 arasında olmalı, değişiklik kaydedilmedi</string>
 

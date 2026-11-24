@@ -43,10 +43,12 @@ public class KozluPrintService extends PrintService {
     public void onCreate() {
         super.onCreate();
         executor = Executors.newSingleThreadExecutor();
+        Log.i(TAG, "Service created");
     }
 
     @Override
     public void onDestroy() {
+        Log.i(TAG, "Service destroyed");
         executor.shutdown();
         super.onDestroy();
     }
@@ -58,6 +60,7 @@ public class KozluPrintService extends PrintService {
 
     @Override
     protected void onPrintJobQueued(PrintJob job) {
+        Log.i(TAG, "Job queued");
         ParcelFileDescriptor data = job.getDocument().getData();
         if (data == null) {
             job.fail(getString(R.string.job_no_document));
@@ -224,6 +227,7 @@ public class KozluPrintService extends PrintService {
 
         @Override
         public void onStartPrinterDiscovery(List<PrinterId> priorityList) {
+            Log.i(TAG, "Discovery started");
             addPrinters(Collections.singletonList(printerInfo()));
         }
 
@@ -233,10 +237,14 @@ public class KozluPrintService extends PrintService {
 
         @Override
         public void onValidatePrinters(List<PrinterId> printerIds) {
+            // Yanıtlanmazsa daha önce kullanılmış yazıcı listede kullanılamaz görünebilir.
+            Log.i(TAG, "Validating printers");
+            addPrinters(Collections.singletonList(printerInfo()));
         }
 
         @Override
         public void onStartPrinterStateTracking(PrinterId printerId) {
+            Log.i(TAG, "Tracking printer");
             addPrinters(Collections.singletonList(printerInfo()));
         }
 

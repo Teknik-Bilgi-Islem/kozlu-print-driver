@@ -1,7 +1,10 @@
 package com.kozlu.printdriver;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
@@ -36,6 +39,12 @@ public class MainActivity extends Activity {
         findViewById(R.id.print_sample).setOnClickListener(v -> printSample());
         findViewById(R.id.settings).setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
+        }
     }
 
     @Override
@@ -45,6 +54,7 @@ public class MainActivity extends Activity {
         TextView info = findViewById(R.id.printer_info);
         info.setText(getString(R.string.printer_info, PrinterConfig.NAME,
                 settings.host, settings.port, PrinterConfig.DPI));
+        KeepAliveService.sync(this);
     }
 
     private void runOnPrinter(PrinterTask task) {
