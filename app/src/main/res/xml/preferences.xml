@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <PreferenceCategory android:title="@string/settings_connection">
+        <EditTextPreference
+            android:defaultValue="10.5.20.56"
+            android:inputType="textUri"
+            android:key="host"
+            android:singleLine="true"
+            android:title="@string/settings_host" />
+        <EditTextPreference
+            android:defaultValue="9100"
+            android:inputType="number"
+            android:key="port"
+            android:singleLine="true"
+            android:title="@string/settings_port" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_print">
+        <ListPreference
+            android:defaultValue="297"
+            android:entries="@array/paper_length_labels"
+            android:entryValues="@array/paper_length_values"
+            android:key="paper_length"
+            android:summary="%s"
+            android:title="@string/settings_paper_length" />
+        <ListPreference
+            android:defaultValue="128"
+            android:entries="@array/darkness_labels"
+            android:entryValues="@array/darkness_values"
+            android:key="darkness"
+            android:summary="%s"
+            android:title="@string/settings_darkness" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="cut"
+            android:summary="@string/settings_cut_summary"
+            android:title="@string/settings_cut" />
+    </PreferenceCategory>
+</PreferenceScreen>

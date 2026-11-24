@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="paper_length_labels">
+        <item>80 × 200 mm</item>
+        <item>80 × 297 mm</item>
+        <item>80 × 600 mm (uzun fatura)</item>
+    </string-array>
+    <string-array name="paper_length_values" translatable="false">
+        <item>200</item>
+        <item>297</item>
+        <item>600</item>
+    </string-array>
+    <string-array name="darkness_labels">
+        <item>Açık</item>
+        <item>Normal</item>
+        <item>Koyu</item>
+        <item>Çok koyu</item>
+    </string-array>
+    <string-array name="darkness_values" translatable="false">
+        <item>96</item>
+        <item>128</item>
+        <item>176</item>
+        <item>208</item>
+    </string-array>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kozlu Yazıcı</string>
+    <string name="printer_info">%1$s — %2$s:%3$d\n80 mm, %4$d dpi</string>
+    <string name="check_connection">Bağlantıyı sına</string>
+    <string name="print_test_page">Test sayfası bas</string>
+    <string name="print_sample">Örnek fatura yazdır</string>
+    <string name="checking">Bağlanılıyor…</string>
+    <string name="connection_ok">Yazıcı hazır (%1$d. denemede bağlanıldı)</string>
+    <string name="test_page_done">Test sayfası gönderildi, yazıcı işlediğini bildirdi</string>
+
+    <string name="printer_unreachable">Yazıcıya ulaşılamadı (%1$s:%2$d). Tabletin Wi-Fi bağlantısını ve yazıcının açık olduğunu kontrol edin</string>
+    <string name="printer_unknown_host">Yazıcı adresi bulunamadı: %1$s. Ayarlardan adresi kontrol edin</string>
+    <string name="printer_refused">Yazıcı bağlantıyı reddetti (%1$s:%2$d). Adresi ve portu kontrol edin</string>
+    <string name="printer_no_reply">Yazıcı durum sorgusuna yanıt vermiyor</string>
+    <string name="printer_no_paper">Yazıcıda kağıt yok</string>
+    <string name="printer_cover_open">Yazıcının kapağı açık</string>
+    <string name="printer_error">Yazıcı hata durumunda</string>
+
+    <string name="job_no_document">Belge alınamadı</string>
+    <string name="job_empty">Belge boş</string>
+    <string name="job_bad_document">Belge işlenemedi</string>
+    <string name="job_interrupted">Bağlantı gönderim sırasında koptu. Çıktı yarım kalmış olabilir, yeniden yazdırmadan önce kağıdı kontrol edin</string>
+    <string name="job_unconfirmed">Gönderildi ama yazıcı onaylamadı. Yeniden yazdırmadan önce kağıdı kontrol edin</string>
+
+    <string name="settings">Ayarlar</string>
+    <string name="settings_connection">Bağlantı</string>
+    <string name="settings_host">Yazıcı IP adresi</string>
+    <string name="settings_port">Port</string>
+    <string name="settings_print">Baskı</string>
+    <string name="settings_paper_length">Varsayılan kağıt boyu</string>
+    <string name="settings_darkness">Koyuluk</string>
+    <string name="settings_cut">Kağıdı kes</string>
+    <string name="settings_cut_summary">Her kopyadan sonra kağıdı keser</string>
+    <string name="invalid_host">Geçersiz adres, değişiklik kaydedilmedi</string>
+    <string name="invalid_port">Port 1-65535 arasında olmalı, değişiklik kaydedilmedi</string>
+
+    <string name="media_label">80 × %1$d mm</string>
+</resources>
