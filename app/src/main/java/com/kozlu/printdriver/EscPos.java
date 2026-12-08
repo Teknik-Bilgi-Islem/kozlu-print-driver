@@ -4,6 +4,8 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /** ESC/POS komut dizilerini oluşturur. */
 final class EscPos {
@@ -20,6 +22,25 @@ final class EscPos {
     /** Tek GS v 0 komutundaki satır sayısı. */
     private static final int BAND_ROWS = 64;
 
+    /**
+     * Bir parçadaki bant sayısı. Gönderici en fazla iki parçayı yazıcıda bekletir (~28 KB,
+     * yaklaşık 2 cm baskı): yazıcı hiç boş kalmaz ama tamponu da taşmaz.
+     */
+    private static final int CHUNK_BANDS = 2;
+
+    /**
+     * Her resim bandının ardından gönderilen NUL sayısı. Aktarımda bayt kaybolursa yazıcı eksik
+     * kalan resim baytlarını bu dolgudan tamamlar ve sonraki komutu doğru yerden okur: hata tek
+     * bir bantta (64 satır, ~5 mm) kalır, faturanın geri kalanı metin olarak basılmaz. Metin
+     * kipinde NUL etkisizdir. Bant başına bu kadar kayıp karşılanır.
+     */
+    private static final int RESYNC_PADDING = 32;
+
+    private static final byte DLE = 0x10;
+    private static final byte EOT = 0x04;
+    private static final byte ENQ = 0x05;
+    private static final byte DC4 = 0x14;
+
     private static final int DEFAULT_BLACK_THRESHOLD = 128;
 
     private EscPos() {
@@ -29,20 +50,52 @@ final class EscPos {
     static byte[] raster(Bitmap bitmap) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] rows = pack(bitmap, DEFAULT_BLACK_THRESHOLD);
+        breakRealtimeSequences(rows);
         writeRaster(out, rows, 0, bitmap.getWidth() / 8, bitmap.getHeight());
         return out.toByteArray();
     }
 
-    /** Paketlenmiş satırlardan, sonunda kesme veya ilerletme olan tam bir fiş oluşturur. */
-    static byte[] document(byte[] rows, int rowBytes, boolean cut) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(rows.length + rows.length / 64 + 64);
+    /**
+     * Paketlenmiş satırlardan, sonunda kesme veya ilerletme olan tam bir fiş oluşturur.
+     *
+     * @return komut sınırlarında bölünmüş parçalar; aralarına güvenle senkron komutu girebilir.
+     * Parçalar art arda gönderildiğinde tek bir fiş oluşturur.
+     */
+    static List<byte[]> document(byte[] rows, int rowBytes, boolean cut) {
+        breakRealtimeSequences(rows);
+        List<byte[]> chunks = new ArrayList<>();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
         append(out, INIT);
         int rowCount = rows.length / rowBytes;
+        int bands = 0;
         for (int row = 0; row < rowCount; row += BAND_ROWS) {
             writeRaster(out, rows, row * rowBytes, rowBytes, Math.min(BAND_ROWS, rowCount - row));
+            if (++bands % CHUNK_BANDS == 0) {
+                chunks.add(out.toByteArray());
+                out.reset();
+            }
         }
         append(out, cut ? FEED_AND_CUT : FEED);
-        return out.toByteArray();
+        chunks.add(out.toByteArray());
+        return chunks;
+    }
+
+    /**
+     * Gerçek zamanlı komutlar (DLE EOT, DLE ENQ, DLE DC4) yazıcı tarafından resim verisinin
+     * ortasında bile yorumlanır. Yazıcı bu baytları veriden çıkarırsa GS v 0'ın bayt sayısı
+     * kayar ve kalan resim metin olarak basılır: faturanın ortasından itibaren metrelerce anlamsız
+     * karakter. Hangi faturada olacağı içeriğe bağlıdır. Dizinin başındaki 0x10 baytı tek bir
+     * nokta (00010000) olduğundan sıfırlanır; 300 DPI'da bu nokta görünmez.
+     */
+    static void breakRealtimeSequences(byte[] rows) {
+        for (int i = 0; i + 1 < rows.length; i++) {
+            if (rows[i] == DLE) {
+                byte next = rows[i + 1];
+                if (next == EOT || next == ENQ || next == DC4) {
+                    rows[i] = 0;
+                }
+            }
+        }
     }
 
     /**
@@ -86,7 +139,7 @@ final class EscPos {
         return luminance < blackThreshold;
     }
 
-    /** GS v 0. */
+    /** GS v 0, ardından {@link #RESYNC_PADDING} NUL. */
     private static void writeRaster(ByteArrayOutputStream out, byte[] rows, int offset,
             int rowBytes, int rowCount) {
         out.write(0x1D);
@@ -98,6 +151,7 @@ final class EscPos {
         out.write(rowCount & 0xFF);
         out.write(rowCount >> 8);
         out.write(rows, offset, rowBytes * rowCount);
+        out.write(new byte[RESYNC_PADDING], 0, RESYNC_PADDING);
     }
 
     private static void append(ByteArrayOutputStream out, byte[] data) {

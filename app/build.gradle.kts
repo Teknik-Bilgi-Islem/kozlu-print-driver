@@ -18,8 +18,8 @@ android {
         applicationId = "com.kozlu.printdriver"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.9"
     }
 
     // Anahtarı olmayan bilgisayarda release APK imzasız üretilir.

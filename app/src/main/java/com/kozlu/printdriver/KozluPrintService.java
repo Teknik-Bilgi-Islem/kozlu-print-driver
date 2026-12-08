@@ -114,10 +114,11 @@ public class KozluPrintService extends PrintService {
             if (rows.length == 0) {
                 return getString(R.string.job_empty);
             }
-            byte[] document = EscPos.document(rows, PrinterConfig.ROW_BYTES, settings.cut);
-            Log.i(TAG, "Rendered " + rows.length / PrinterConfig.ROW_BYTES + " rows, "
-                    + document.length + " bytes, copies=" + copies);
-            return send(document, copies, settings, active);
+            List<byte[]> document = EscPos.document(rows, PrinterConfig.ROW_BYTES, settings.cut);
+            int rowCount = rows.length / PrinterConfig.ROW_BYTES;
+            Log.i(TAG, "Rendered " + rowCount + " rows in " + document.size() + " chunks, copies="
+                    + copies);
+            return send(document, rowCount, copies, settings, active);
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "Print job failed", e);
             return getString(R.string.job_bad_document);
@@ -129,7 +130,8 @@ public class KozluPrintService extends PrintService {
         }
     }
 
-    private String send(byte[] document, int copies, PrinterSettings settings, ActiveJob active) {
+    private String send(List<byte[]> document, int rowCount, int copies, PrinterSettings settings,
+            ActiveJob active) {
         PrinterConnection opened;
         try {
             opened = PrinterConnection.open(settings, PrinterConnection.MAX_CONNECT_WAIT_MS);
@@ -151,9 +153,12 @@ public class KozluPrintService extends PrintService {
                 connection.write(EscPos.recovery(PrinterConfig.ROW_BYTES, settings.cut));
             }
             for (int i = 0; i < copies; i++) {
-                connection.write(document);
+                for (byte[] chunk : document) {
+                    connection.writePaced(chunk);
+                }
             }
-            if (!connection.awaitProcessed()) {
+            if (!connection.awaitProcessed(
+                    PrinterConnection.doneTimeoutMs((long) rowCount * copies))) {
                 return getString(R.string.job_unconfirmed);
             }
             lastSendIncomplete = false;
