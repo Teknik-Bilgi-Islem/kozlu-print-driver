@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFF</color>
+    <color name="brand_red">#D6001C</color>
+    <color name="brand_red_dark">#A8001A</color>
+    <color name="page">#F5F5F5</color>
+    <color name="line">#D4D4D4</color>
+    <color name="ink">#1A1A1A</color>
+    <color name="muted">#6E6E6E</color>
+    <color name="status_idle">#9E9E9E</color>
+    <color name="status_busy">#C89C2E</color>
+    <color name="status_ok">#2E7D32</color>
+    <color name="status_error">#D6001C</color>
+</resources>

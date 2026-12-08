@@ -77,7 +77,8 @@ public class KeepAliveService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return builder
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.drawable.ic_printer)
+                .setColor(getColor(R.color.brand_red))
                 .setContentTitle(getString(R.string.app_name))
                 .setContentText(getString(R.string.keep_alive_text))
                 .setContentIntent(open)

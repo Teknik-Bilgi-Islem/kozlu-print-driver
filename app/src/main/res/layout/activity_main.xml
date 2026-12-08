@@ -1,52 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:fillViewport="true">
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="24dp">
+        android:layout_height="wrap_content">
 
-        <TextView
-            android:id="@+id/printer_info"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="@dimen/content_width"
             android:layout_height="wrap_content"
-            android:textSize="22sp" />
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
 
-        <Button
-            android:id="@+id/check_connection"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/check_connection" />
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="112dp"
+                android:background="@drawable/card"
+                android:contentDescription="@string/logo_description"
+                android:padding="20dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/kozlu_logo" />
 
-        <TextView
-            android:id="@+id/connection_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="18sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/card"
+                android:orientation="vertical"
+                android:padding="20dp">
 
-        <Button
-            android:id="@+id/print_test_page"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/print_test_page" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textColor="@color/ink"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/print_sample"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/print_sample" />
+                <TextView
+                    android:id="@+id/printer_info"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="@color/muted"
+                    android:textSize="16sp" />
 
-        <Button
-            android:id="@+id/settings"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/settings" />
-    </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/status_dot"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:background="@drawable/status_dot" />
+
+                    <TextView
+                        android:id="@+id/connection_status"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:accessibilityLiveRegion="polite"
+                        android:text="@string/status_idle"
+                        android:textColor="@color/ink"
+                        android:textSize="17sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/check_connection"
+                style="@style/KozluButton.Primary"
+                android:layout_marginTop="16dp"
+                android:drawableStart="@drawable/ic_check"
+                android:text="@string/check_connection" />
+
+            <Button
+                android:id="@+id/print_test_page"
+                style="@style/KozluButton.Secondary"
+                android:drawableStart="@drawable/ic_printer"
+                android:text="@string/print_test_page" />
+
+            <Button
+                android:id="@+id/print_sample"
+                style="@style/KozluButton.Secondary"
+                android:drawableStart="@drawable/ic_receipt"
+                android:text="@string/print_sample" />
+
+            <Button
+                android:id="@+id/settings"
+                style="@style/KozluButton.Secondary"
+                android:drawableStart="@drawable/ic_settings"
+                android:text="@string/settings" />
+        </LinearLayout>
+    </FrameLayout>
 </ScrollView>

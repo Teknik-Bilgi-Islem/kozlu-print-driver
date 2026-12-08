@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Kozlu Yazıcı</string>
     <string name="printer_info">%1$s — %2$s:%3$d\n80 mm, %4$d dpi</string>
+    <string name="logo_description">Kozlu Gıda ve İmalat</string>
+    <string name="status_idle">Bağlantı henüz sınanmadı</string>
     <string name="check_connection">Bağlantıyı sına</string>
     <string name="print_test_page">Test sayfası bas</string>
     <string name="print_sample">Örnek fatura yazdır</string>
