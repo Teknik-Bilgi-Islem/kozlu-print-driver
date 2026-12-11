@@ -58,6 +58,8 @@ final class PrinterConnection implements Closeable {
             try {
                 socket.connect(new InetSocketAddress(settings.host, settings.port),
                         CONNECT_TIMEOUT_MS);
+                // Her komut beklemeden kendi paketinde gitsin (Nagle kapalı).
+                socket.setTcpNoDelay(true);
                 return new PrinterConnection(socket, attempt);
             } catch (IOException e) {
                 socket.close();

@@ -19,19 +19,27 @@ final class EscPos {
     /** ESC d 8 : kesme kapalıyken kağıdı koparılacak kadar ilerletir. */
     private static final byte[] FEED = {0x1B, 0x64, 0x08};
 
-    /** Tek GS v 0 komutundaki satır sayısı. */
-    private static final int BAND_ROWS = 64;
+    /**
+     * Tek GS v 0 komutundaki satır sayısı. Yazıcı, komutun verisi gelirken akış 1 saniye
+     * durursa komutu bırakıp kalan veriyi metin olarak basar; Wi-Fi'da böyle takılmalar olur.
+     * 12 satırlık komut (8 + 108 x 12 + 32 + GS r 1 = 1339 bayt) tek ağ paketine (1460 bayt)
+     * sığar, böylece takılma ancak iki komutun arasına düşebilir.
+     */
+    private static final int BAND_ROWS = 12;
 
     /**
-     * Bir parçadaki bant sayısı. Gönderici en fazla iki parçayı yazıcıda bekletir (~28 KB,
-     * yaklaşık 2 cm baskı): yazıcı hiç boş kalmaz ama tamponu da taşmaz.
+     * Bir parçadaki bant sayısı. Her parça tek komut olmalıdır: iki bant tek yazmayla giderse
+     * ikinci komut iki pakete bölünür.
      */
-    private static final int CHUNK_BANDS = 2;
+    private static final int CHUNK_BANDS = 1;
+
+    /** {@link #recovery} dolgusunun satır sayısı; eski sürümlerin 64 satırlık bandını da kapatır. */
+    private static final int RECOVERY_ROWS = 64;
 
     /**
      * Her resim bandının ardından gönderilen NUL sayısı. Aktarımda bayt kaybolursa yazıcı eksik
      * kalan resim baytlarını bu dolgudan tamamlar ve sonraki komutu doğru yerden okur: hata tek
-     * bir bantta (64 satır, ~5 mm) kalır, faturanın geri kalanı metin olarak basılmaz. Metin
+     * bir bantta (12 satır, ~1 mm) kalır, faturanın geri kalanı metin olarak basılmaz. Metin
      * kipinde NUL etkisizdir. Bant başına bu kadar kayıp karşılanır.
      */
     private static final int RESYNC_PADDING = 32;
@@ -104,7 +112,7 @@ final class EscPos {
      */
     static byte[] recovery(int rowBytes, boolean cut) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        append(out, new byte[BAND_ROWS * rowBytes + 8]);
+        append(out, new byte[RECOVERY_ROWS * rowBytes + 8]);
         append(out, INIT);
         append(out, cut ? FEED_AND_CUT : FEED);
         return out.toByteArray();
