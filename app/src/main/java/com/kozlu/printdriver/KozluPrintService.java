@@ -25,7 +25,10 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Kozlu Yazıcı'yı Android yazdırma menüsüne ekler ve gelen PDF'i yazıcıya basar. */
+/**
+ * Kozlu Yazıcı'yı Android yazdırma menüsüne ekler. Android yalnızca belgeyi (PDF) teslim eder;
+ * yazıcıya bağlanma ve gönderme Gainscha SDK'sıyla yapılır (bkz. {@link PrinterConnection}).
+ */
 public class KozluPrintService extends PrintService {
 
     private static final String TAG = "KozluPrintService";
@@ -217,13 +220,7 @@ public class KozluPrintService extends PrintService {
             cancelled = true;
             PrinterConnection opened = connection;
             if (opened != null) {
-                new Thread(() -> {
-                    try {
-                        opened.close();
-                    } catch (IOException e) {
-                        Log.w(TAG, "Could not close connection", e);
-                    }
-                }).start();
+                new Thread(opened::close).start();
             }
         }
     }

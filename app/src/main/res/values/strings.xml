@@ -13,7 +13,6 @@
 
     <string name="printer_unreachable">Yazıcıya ulaşılamadı (%1$s:%2$d). Tabletin Wi-Fi bağlantısını ve yazıcının açık olduğunu kontrol edin</string>
     <string name="printer_unknown_host">Yazıcı adresi bulunamadı: %1$s. Ayarlardan adresi kontrol edin</string>
-    <string name="printer_refused">Yazıcı bağlantıyı reddetti (%1$s:%2$d). Adresi ve portu kontrol edin</string>
     <string name="printer_no_reply">Yazıcı durum sorgusuna yanıt vermiyor</string>
     <string name="printer_no_paper">Yazıcıda kağıt yok</string>
     <string name="printer_cover_open">Yazıcının kapağı açık</string>

@@ -3,21 +3,29 @@ package com.kozlu.printdriver;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 
+import com.gprinter.command.EscCommand;
+import com.gprinter.utils.SDKUtils;
+
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/** ESC/POS komut dizilerini oluşturur. */
+/**
+ * ESC/POS komut dizilerini oluşturur. Sabit komutlar Gainscha SDK'sının {@link EscCommand}'ından
+ * alınır. Resim komutları burada üretilir: SDK'nın resim yöntemleri (drawImage, addRastBitImage,
+ * writePDFToEsc) bir sayfayı tek bir dev GS v 0 komutu olarak ve gerçek zamanlı komut dizilerini
+ * temizlemeden verir; anlamsız metin sorununa yol açan tam olarak budur.
+ */
 final class EscPos {
 
-    /** ESC @ : yazıcıyı varsayılan ayarlara döndürür. */
-    static final byte[] INIT = {0x1B, 0x40};
+    /** 64 NUL ve ESC @ : yarım kalmış bir komutu tamamlar, yazıcıyı varsayılan ayarlara döndürür. */
+    static final byte[] INIT = sdk(command -> command.addInitializePrinter());
 
     /** GS V 66 0 : kağıdı kesiciye kadar ilerletip kısmi keser. */
-    static final byte[] FEED_AND_CUT = {0x1D, 0x56, 0x42, 0x00};
+    static final byte[] FEED_AND_CUT = sdk(command -> command.addCutAndFeedPaper((byte) 0));
 
     /** ESC d 8 : kesme kapalıyken kağıdı koparılacak kadar ilerletir. */
-    private static final byte[] FEED = {0x1B, 0x64, 0x08};
+    private static final byte[] FEED = sdk(command -> command.addPrintAndFeedLines((byte) 8));
 
     /**
      * Tek GS v 0 komutundaki satır sayısı. Yazıcı, komutun verisi gelirken akış 1 saniye
@@ -52,6 +60,16 @@ final class EscPos {
     private static final int DEFAULT_BLACK_THRESHOLD = 128;
 
     private EscPos() {
+    }
+
+    private interface Builder {
+        void build(EscCommand command);
+    }
+
+    private static byte[] sdk(Builder builder) {
+        EscCommand command = new EscCommand();
+        builder.build(command);
+        return SDKUtils.convertVectorByteToBytes(command.getCommand());
     }
 
     /** Test sayfası için: bitmap'i tek raster komutu olarak verir. */

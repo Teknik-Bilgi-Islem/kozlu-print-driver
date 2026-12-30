@@ -4,24 +4,33 @@ import android.content.Context;
 import android.os.SystemClock;
 import android.util.Log;
 
+import com.gprinter.bean.PrinterDevices;
+import com.gprinter.io.EthernetPort;
+import com.gprinter.utils.CallbackListener;
+import com.gprinter.utils.Command;
+import com.gprinter.utils.ConnMethod;
+import com.gprinter.utils.LogUtils;
+
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.net.InetAddress;
 import java.net.Socket;
-import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.ArrayDeque;
 
-/** Yazıcının 9100 portuna ham TCP bağlantısı. Ana iş parçacığında kullanılmamalıdır. */
+/**
+ * Yazıcıya Gainscha SDK'sının {@link EthernetPort} sınıfıyla bağlanır. Ana iş parçacığında
+ * kullanılmamalıdır; yazıcının yanıtları SDK tarafından ana iş parçacığına iletildiği için o
+ * iş parçacığı da meşgul tutulmamalıdır.
+ */
 final class PrinterConnection implements Closeable {
 
     /** Wi-Fi kısa süreli koptuğunda bağlantı için beklenecek en uzun süre. */
     static final long MAX_CONNECT_WAIT_MS = 30000;
 
-    private static final int CONNECT_TIMEOUT_MS = 4000;
     private static final int RETRY_DELAY_MS = 1000;
-    private static final int STATUS_TIMEOUT_MS = 2000;
     private static final int DONE_TIMEOUT_MS = 20000;
     /** Raster baskı için temkinli alt sınır; gerçek hız genelde bunun birkaç katıdır. */
     private static final int MIN_PRINT_SPEED_MM_PER_S = 40;
@@ -33,15 +42,31 @@ final class PrinterConnection implements Closeable {
     /** Bir parçanın onayı için; kağıt bitip değiştirilirken de beklenebilsin diye uzun tutulur. */
     private static final int SYNC_TIMEOUT_MS = 60000;
 
+    /** SDK durum sorgusunun sonuçları (PrinterState.resolveData, ESC). */
+    private static final int STATUS_NO_REPLY = -1;
+    private static final int STATUS_NO_PAPER = -2;
+    private static final int STATUS_COVER_OPEN = -3;
+    private static final int STATUS_ERROR = -4;
+
     private static final String TAG = "PrinterConnection";
 
+    static {
+        // SDK her okumayı ve her saniyeki ping'i loglar; kendi loglarımız yeterli.
+        LogUtils.init(false);
+    }
+
+    private final EthernetPort port;
+    /** SDK'nın soketi; alınamadıysa null. */
     private final Socket socket;
+    private final Replies replies;
     private final int attempts;
     /** writePaced ile gönderilip yanıtı henüz okunmamış GS r 1 sayısı. */
     private int pendingSyncs;
 
-    private PrinterConnection(Socket socket, int attempts) {
+    private PrinterConnection(EthernetPort port, Socket socket, Replies replies, int attempts) {
+        this.port = port;
         this.socket = socket;
+        this.replies = replies;
         this.attempts = attempts;
     }
 
@@ -52,23 +77,72 @@ final class PrinterConnection implements Closeable {
      */
     static PrinterConnection open(PrinterSettings settings, long maxWaitMs)
             throws IOException {
+        // SDK bağlantı hatasının nedenini döndürmez; adresi çözülemeyen yazıcıyı burada ayırırız.
+        InetAddress.getByName(settings.host);
         long deadline = SystemClock.elapsedRealtime() + maxWaitMs;
         for (int attempt = 1; ; attempt++) {
-            Socket socket = new Socket();
-            try {
-                socket.connect(new InetSocketAddress(settings.host, settings.port),
-                        CONNECT_TIMEOUT_MS);
-                // Her komut beklemeden kendi paketinde gitsin (Nagle kapalı).
-                socket.setTcpNoDelay(true);
-                return new PrinterConnection(socket, attempt);
-            } catch (IOException e) {
-                socket.close();
-                if (SystemClock.elapsedRealtime() + RETRY_DELAY_MS >= deadline) {
-                    throw e;
-                }
-                SystemClock.sleep(RETRY_DELAY_MS);
+            Replies replies = new Replies();
+            // Komut dili baştan verilir: verilmezse SDK yazıcıya TSC, CPCL ve ZPL sorguları da
+            // gönderir ve ESC/POS yazıcı bunları metin olarak basabilir.
+            PrinterDevices device = new PrinterDevices.Build()
+                    .setConnMethod(ConnMethod.WIFI)
+                    .setIp(settings.host)
+                    .setPort(settings.port)
+                    .setCommand(Command.ESC)
+                    .setCallbackListener(replies)
+                    .build();
+            EthernetPort port = new EthernetPort(device);
+            if (port.openPort()) {
+                PrinterConnection connection =
+                        new PrinterConnection(port, tune(port), replies, attempt);
+                replies.owner = connection;
+                return connection;
             }
+            port.closePort();
+            if (SystemClock.elapsedRealtime() + RETRY_DELAY_MS >= deadline) {
+                throw new IOException("Could not connect to " + settings.host + ":"
+                        + settings.port);
+            }
+            SystemClock.sleep(RETRY_DELAY_MS);
         }
+    }
+
+    /**
+     * SDK'nın iki varsayılanını değiştirir; SDK bunlar için ayar sunmadığından yansıma kullanılır.
+     * Başarısız olursa baskı yine yapılır, yalnızca kesintilere karşı daha savunmasız kalır.
+     * <ul>
+     * <li>Nagle kapatılır: her raster komutu tek ağ paketinde gitmelidir (bkz. EscPos#BAND_ROWS).
+     * <li>Ping izleyicisi durdurulur: SDK yazıcıya her saniye ping atar ve iki saniye yanıt
+     * alamazsa bağlantıyı kapatır. Baskının ortasındaki kısa bir Wi-Fi kesintisinde bu, yazıcıyı
+     * bir resim komutunun ortasında bırakır; TCP ise böyle bir kesintiyi kayıpsız atlatır.
+     * </ul>
+     *
+     * @return SDK'nın soketi; alınamazsa null
+     */
+    private static Socket tune(EthernetPort port) {
+        Socket socket = null;
+        try {
+            Field socketField = EthernetPort.class.getDeclaredField("mSocket");
+            socketField.setAccessible(true);
+            socket = (Socket) socketField.get(port);
+            socket.setTcpNoDelay(true);
+        } catch (ReflectiveOperationException | RuntimeException | IOException e) {
+            Log.w(TAG, "Could not disable Nagle in the SDK socket", e);
+        }
+        try {
+            Field pingField = EthernetPort.class.getDeclaredField("pingReader");
+            pingField.setAccessible(true);
+            Thread ping = (Thread) pingField.get(port);
+            if (ping != null) {
+                Method cancel = ping.getClass().getDeclaredMethod("cancel");
+                cancel.setAccessible(true);
+                cancel.invoke(ping);
+                ping.interrupt();
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "Could not stop the SDK ping monitor", e);
+        }
+        return socket;
     }
 
     static String describeConnectError(Context context, PrinterSettings settings,
@@ -76,10 +150,7 @@ final class PrinterConnection implements Closeable {
         if (error instanceof UnknownHostException) {
             return context.getString(R.string.printer_unknown_host, settings.host);
         }
-        String message = String.valueOf(error.getMessage());
-        int text = message.contains("ECONNREFUSED")
-                ? R.string.printer_refused : R.string.printer_unreachable;
-        return context.getString(text, settings.host, settings.port);
+        return context.getString(R.string.printer_unreachable, settings.host, settings.port);
     }
 
     int attempts() {
@@ -87,36 +158,30 @@ final class PrinterConnection implements Closeable {
     }
 
     /**
-     * ESC/POS anlık durumunu sorar (DLE EOT n).
-     *
-     * @return durum baytı; yazıcı yanıt vermezse -1
-     */
-    int queryStatus(int n) throws IOException {
-        write(new byte[]{0x10, 0x04, (byte) n});
-        return readMasked(STATUS_TIMEOUT_MS, 0x93, 0x12);
-    }
-
-    /**
-     * Yazıcının basmaya hazır olup olmadığını sorar.
+     * Yazıcının basmaya hazır olup olmadığını SDK'nın durum sorgusuyla (DLE EOT 2) öğrenir.
      *
      * @return sorunu açıklayan metin kaynağı; hazırsa 0
      */
     int findProblem() throws IOException {
-        int offlineCause = queryStatus(2);
-        int paper = queryStatus(4);
-        if (offlineCause < 0 || paper < 0) {
-            return R.string.printer_no_reply;
+        int status = port.getPrinterStatus(Command.ESC);
+        // Yanıt ana iş parçacığı üzerinden bize de gelir; onay sayımına karışmasın.
+        replies.clear();
+        switch (status) {
+            case 0:
+                return 0;
+            case STATUS_NO_REPLY:
+                return R.string.printer_no_reply;
+            case STATUS_NO_PAPER:
+                return R.string.printer_no_paper;
+            case STATUS_COVER_OPEN:
+                return R.string.printer_cover_open;
+            case STATUS_ERROR:
+                return R.string.printer_error;
+            default:
+                // Hata biti taşımayan farklı bir durum baytı (ör. besleme tuşu basılı).
+                Log.i(TAG, "Printer status 0x" + Integer.toHexString(status) + ", treated as ready");
+                return 0;
         }
-        if ((paper & 0x60) != 0 || (offlineCause & 0x20) != 0) {
-            return R.string.printer_no_paper;
-        }
-        if ((offlineCause & 0x04) != 0) {
-            return R.string.printer_cover_open;
-        }
-        if ((offlineCause & 0x40) != 0) {
-            return R.string.printer_error;
-        }
-        return 0;
     }
 
     /**
@@ -146,7 +211,7 @@ final class PrinterConnection implements Closeable {
         int reply = -1;
         for (int i = pendingSyncs; i >= 0; i--) {
             int remaining = (int) (start + timeoutMs - SystemClock.elapsedRealtime());
-            reply = remaining > 0 ? readMasked(remaining, 0x90, 0x00) : -1;
+            reply = remaining > 0 ? readSyncReply(remaining) : -1;
             if (reply == -1) {
                 break;
             }
@@ -165,60 +230,142 @@ final class PrinterConnection implements Closeable {
     /**
      * Bir parçayı yazıcının işleme hızına göre gönderir. Her parçanın ardından GS r 1 gider ve
      * yazıcıda en fazla {@link #MAX_PENDING_SYNCS} onaylanmamış parça bekler. Tamamını tek
-     * seferde göndermek, yazıcının ağ modülünün tamponunu taşırıp bayt kaybettirebilir; tek bir
-     * kayıp bayt resmin geri kalanını anlamsız metin olarak bastırır.
+     * seferde göndermek (SDK'nın writePDFToEsc'i böyle yapar), yazıcının ağ modülünün tamponunu
+     * taşırıp bayt kaybettirebilir; tek bir kayıp bayt resmin geri kalanını anlamsız metin olarak
+     * bastırır.
      *
      * @param chunk komut sınırında biten veri; GS r 1 bir resmin ortasına düşmemelidir
      */
     void writePaced(byte[] chunk) throws IOException {
         while (pendingSyncs >= MAX_PENDING_SYNCS) {
-            if (readMasked(SYNC_TIMEOUT_MS, 0x90, 0x00) == -1) {
+            if (readSyncReply(SYNC_TIMEOUT_MS) == -1) {
                 throw new IOException("Printer stopped acknowledging data");
             }
             pendingSyncs--;
         }
-        OutputStream out = socket.getOutputStream();
-        out.write(chunk);
-        out.write(SYNC);
-        out.flush();
+        write(chunk);
+        write(SYNC);
         pendingSyncs++;
     }
 
     void write(byte[] data) throws IOException {
-        OutputStream out = socket.getOutputStream();
-        out.write(data);
-        out.flush();
+        if (!port.writeDataImmediately(data)) {
+            throw new IOException("Printer connection is closed");
+        }
     }
 
     /**
-     * Beklenen kalıba uyan ilk baytı okur. Resim verisi içinde rastlantısal bir DLE EOT dizisi
-     * fazladan yanıt doğurabileceğinden uymayan baytlar atlanır.
+     * GS r 1 yanıtını bekler. Resim verisi içinde rastlantısal bir DLE EOT dizisi fazladan
+     * yanıt doğurabileceğinden, kalıba uymayan baytlar (ör. 0x12 gibi DLE EOT yanıtları) atlanır.
      */
-    private int readMasked(int timeoutMs, int mask, int expected) throws IOException {
-        InputStream in = socket.getInputStream();
+    private int readSyncReply(int timeoutMs) {
         long deadline = SystemClock.elapsedRealtime() + timeoutMs;
         long remaining;
         while ((remaining = deadline - SystemClock.elapsedRealtime()) > 0) {
-            socket.setSoTimeout((int) remaining);
-            try {
-                int value = in.read();
-                if (value == -1) {
-                    Log.w(TAG, "Printer closed the connection while waiting for a reply");
-                    return -1;
-                }
-                if ((value & mask) == expected) {
-                    return value;
-                }
-                Log.d(TAG, "Skipped reply byte 0x" + Integer.toHexString(value));
-            } catch (SocketTimeoutException e) {
+            int value = replies.take(remaining);
+            if (value == Replies.CLOSED) {
+                Log.w(TAG, "Printer closed the connection while waiting for a reply");
                 return -1;
             }
+            if (value == -1) {
+                return -1;
+            }
+            if ((value & 0x90) == 0) {
+                return value;
+            }
+            Log.d(TAG, "Skipped reply byte 0x" + Integer.toHexString(value));
         }
         return -1;
     }
 
+    /** Birden çok kez ve herhangi bir iş parçacığından çağrılabilir. */
     @Override
-    public void close() throws IOException {
-        socket.close();
+    public void close() {
+        port.closePort();
+        // closePort akışları kapatırken hata alırsa soketi kapatmadan döner.
+        if (socket != null) {
+            try {
+                socket.close();
+            } catch (IOException e) {
+                Log.w(TAG, "Could not close socket", e);
+            }
+        }
+    }
+
+    /**
+     * SDK'nın okuma iş parçacığı yazıcıdan gelen baytları ana iş parçacığında bu dinleyiciye
+     * verir; baskı iş parçacığı onları buradan bekler. Dinleyici her zaman verilmelidir: SDK
+     * gelen veriyi dinleyicinin varlığına bakmadan iletir.
+     */
+    private static final class Replies implements CallbackListener {
+
+        static final int CLOSED = -2;
+
+        private final ArrayDeque<Integer> bytes = new ArrayDeque<>();
+        private boolean disconnected;
+        volatile PrinterConnection owner;
+
+        synchronized void clear() {
+            bytes.clear();
+        }
+
+        /** @return sonraki bayt; süre dolarsa -1, bağlantı koptuysa {@link #CLOSED} */
+        synchronized int take(long timeoutMs) {
+            long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+            long remaining;
+            while (bytes.isEmpty() && !disconnected
+                    && (remaining = deadline - SystemClock.elapsedRealtime()) > 0) {
+                try {
+                    wait(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return -1;
+                }
+            }
+            if (!bytes.isEmpty()) {
+                return bytes.poll();
+            }
+            return disconnected ? CLOSED : -1;
+        }
+
+        @Override
+        public synchronized void onReceive(byte[] data) {
+            for (byte b : data) {
+                bytes.add(b & 0xFF);
+            }
+            notifyAll();
+        }
+
+        @Override
+        public void onDisconnect() {
+            boolean first;
+            synchronized (this) {
+                first = !disconnected;
+                disconnected = true;
+                notifyAll();
+            }
+            // Yazıcı bağlantıyı kapatınca SDK'nın okuma iş parçacığı port kapanana kadar boşa
+            // döner ve bu bildirimi tekrar tekrar gönderir; portu hemen kapatırız.
+            PrinterConnection connection = owner;
+            if (first && connection != null) {
+                new Thread(connection::close).start();
+            }
+        }
+
+        @Override
+        public void onConnecting() {
+        }
+
+        @Override
+        public void onCheckCommand() {
+        }
+
+        @Override
+        public void onSuccess(PrinterDevices printerDevices) {
+        }
+
+        @Override
+        public void onFailure() {
+        }
     }
 }

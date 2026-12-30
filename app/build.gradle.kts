@@ -18,8 +18,8 @@ android {
         applicationId = "com.kozlu.printdriver"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.10"
+        versionCode = 9
+        versionName = "0.11"
     }
 
     // Anahtarı olmayan bilgisayarda release APK imzasız üretilir.
@@ -46,4 +46,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+}
+
+dependencies {
+    // Gainscha'nın yazıcıyla birlikte verdiği SDK (EscDemo 3.3.1 içindeki SDKLib.jar).
+    implementation(files("libs/gprinter-sdk.jar"))
 }
